@@ -1,110 +1,89 @@
-# Instal·lació de NGMo en una altra màquina
+# Instal·lació de NGMo
 
-Aquest document explica com preparar i executar NGMo en un ordinador Windows nou. Cal copiar o clonar tot el repositori, ja que la pàgina utilitza els fitxers HTML, CSS i TypeScript del projecte.
+## Requisits
 
-## 1. Requisits previs
+- Node.js LTS i npm.
+- PHP 8.3 o superior, amb les extensions `pdo_mysql` i `pdo_sqlite`.
+- Composer.
+- MySQL 8 o compatible.
+- Git i un navegador actual.
 
-Instal·leu els programes següents:
-
-- **Git**, si voleu clonar el repositori.
-- **Node.js LTS**, que inclou `npm`. Es recomana la versió LTS.
-- **.NET SDK 11**, necessari per executar l’API i connectar-la amb la interfície.
-- Un navegador actual, com ara Edge, Chrome o Firefox.
-
-Per comprovar que s’han instal·lat correctament, obriu PowerShell i executeu:
+## 1. Obtenir i compilar el projecte
 
 ```powershell
-git --version
-node --version
-npm --version
-```
-
-Les ordres han de mostrar la versió de cada programa. Si no s’utilitza Git, es pot descarregar el projecte com a fitxer ZIP i extreure’l, per exemple, a:
-
-```text
-C:\Aplicacions\NGMo
-```
-
-## 2. Obtenir el projecte
-
-### Opció A: clonar-lo amb Git
-
-```powershell
-cd C:\Aplicacions
 git clone https://github.com/DLeal-B/NGMo---Proyecto-IA.git NGMo
-cd C:\Aplicacions\NGMo
-```
-
-### Opció B: copiar-lo manualment
-
-Copieu la carpeta completa del projecte a l’ordinador nou. No n’elimineu les carpetes `src`, `docs` ni els fitxers `index.html`, `styles.css`, `package.json` i `tsconfig.json`.
-
-## 3. Compilar la interfície web
-
-Des de la carpeta arrel del projecte, executeu:
-
-```powershell
-cd C:\Aplicacions\NGMo
+cd NGMo
+npm ci
 npm run build
 ```
 
-Aquesta ordre compila `src\app.ts` i genera `dist\app.js`. Si la compilació acaba sense errors, la interfície ja està preparada per executar-se.
+## 2. Preparar MySQL
 
-## 4. Iniciar l’aplicació
+Inicieu MySQL i creeu la base de dades i un usuari exclusiu per a l’aplicació. Podeu executar aquestes ordres a MySQL Workbench connectat amb un compte administrador:
 
-Encara des de la carpeta arrel, inicieu el servidor web local:
+```sql
+CREATE DATABASE ngmo CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ngmo_app'@'localhost' IDENTIFIED BY 'elige-una-clave-segura';
+GRANT ALL PRIVILEGES ON ngmo.* TO 'ngmo_app'@'localhost';
+```
+
+Des de la carpeta arrel del repositori:
+
+```powershell
+cd backend
+Copy-Item .env.example .env
+```
+
+Editeu `backend/.env`: manteniu `DB_CONNECTION=mysql`, `DB_DATABASE=ngmo` i `DB_USERNAME=ngmo_app`; poseu a `DB_PASSWORD` la mateixa contrasenya que vau utilitzar en crear l’usuari. No utilitzeu `root` per a l’aplicació.
+
+## 3. Instal·lar Laravel i transferir les dades SQLite
+
+Des de `backend`:
+
+```powershell
+composer install
+php artisan key:generate
+php artisan migrate
+php artisan ngmo:import-sqlite
+```
+
+La importació llegeix `backend/database/legacy-ngmo.sqlite`, que conté la base SQLite anterior. Migra els usuaris, avisos, persones i sessions conservant identificadors i relacions. Les contrasenyes en text pla de l’origen es guarden com hashes segurs a MySQL. L’ordre és important: executeu `migrate` abans d’importar i no executeu `db:seed` abans de la importació.
+
+L’importador es pot tornar a executar: no duplica registres idèntics i cancel·la tota la transacció quan troba un ID que ja existeix amb dades diferents. Per importar un altre fitxer, indiqueu-ne la ruta:
+
+```powershell
+php artisan ngmo:import-sqlite C:\backups\ngmo.db
+```
+
+La base SQLite d’origen es conserva com a còpia de migració; l’aplicació en funcionament només utilitza MySQL.
+
+## 4. Iniciar frontend i backend junts
+
+Des de l’arrel del repositori, executeu:
 
 ```powershell
 npm run dev
 ```
 
-La primera vegada, `npx` pot descarregar temporalment el paquet `serve`. Quan aparegui l’adreça indicada a la consola, obriu-la al navegador (normalment és similar a `http://localhost:3000`).
+El comandament inicia els dos serveis: el frontend a `http://localhost:3000` i Laravel a `http://localhost:5180/api`. Atureu processos `npm run dev` anteriors abans d’iniciar-los.
 
-Per aturar l’aplicació, torneu a la finestra de PowerShell i premeu `Ctrl+C`.
+## 5. Comprovacions
 
-> No es recomana obrir `index.html` directament amb doble clic. Servir els fitxers mitjançant `npm run dev` evita problemes de càrrega de recursos i reprodueix l’execució prevista.
+1. La pàgina principal mostra els avisos importats i el mapa.
+2. Es pot iniciar sessió amb un compte importat.
+3. Un usuari registrat pot publicar un avís.
+4. El compte de policia pot certificar avisos.
+5. El compte d’administració pot modificar i eliminar avisos.
 
-La interfície també necessita l’API del pas 6. Inicieu-la abans de fer les comprovacions següents; si ja havíeu obert la pàgina, recarregueu-la quan l’API estigui en marxa.
+Els comptes de demostració originals són `admin` i `policia`, amb contrasenya inicial `1234`. Canvieu aquestes contrasenyes abans de qualsevol desplegament real.
 
-## 5. Verificar la instal·lació
+## Problemes habituals
 
-Comproveu els punts següents:
-
-1. Es mostra la pàgina principal i el mapa.
-2. Els avisos de demostració apareixen a la llista.
-3. El botó d’inici de sessió obre el formulari.
-4. Es pot crear un usuari de prova i iniciar sessió.
-5. Després d’iniciar sessió, es pot crear un avís seleccionant-ne el punt al mapa.
-
-Els usuaris, les sessions i els avisos es desen a la base de dades SQLite del backend, no a `localStorage`. La sessió activa s’identifica amb una galeta del navegador. Per compartir les dades entre màquines, cal desplegar l’API en un servidor accessible i configurar-ne l’adreça al frontend.
-
-## 6. Iniciar l’API .NET
-
-La interfície web utilitza l’API del backend per carregar avisos i gestionar els comptes i les sessions. Comproveu la instal·lació de .NET amb:
-
-```powershell
-dotnet --version
-```
-
-Obriu una segona finestra de PowerShell i executeu:
-
-```powershell
-cd C:\Aplicacions\NGMo\backend
-dotnet restore
-dotnet run --urls http://localhost:5180
-```
-
-El frontend està configurat per connectar-se a `http://localhost:5180/api`. El perfil del backend fa servir el port `5238` per defecte; l’opció `--urls` fa que coincideixi amb l’adreça que espera el frontend. Deixeu aquesta finestra oberta mentre utilitzeu l’aplicació.
-
-En iniciar-se, crea la base de dades SQLite `backend\ngmo.db` si encara no existeix i carrega les dades inicials. No esborreu aquest fitxer si voleu conservar les dades de l’API.
-
-El backend accepta peticions web des de `http://localhost:3000` i `http://127.0.0.1:3000`. Si `npm run dev` mostra un altre port, inicieu el frontend en un dels ports permesos o actualitzeu la política CORS del backend.
-
-## 7. Problemes habituals
-
-- **`npm` o `node` no es reconeix:** tanqueu i torneu a obrir PowerShell després d’instal·lar Node.js; si persisteix, reviseu el `PATH`.
-- **No es genera `dist\app.js`:** executeu `npm run build` des de la carpeta arrel, no des de `src`.
-- **El navegador no carrega el mapa:** comproveu la connexió a Internet, perquè Leaflet, les fonts i les capes del mapa es carreguen des de serveis externs.
-- **La interfície no carrega avisos o mostra un error de connexió:** confirmeu que el backend està en execució a `http://localhost:5180` i que el frontend s’obre des d’un origen permès per CORS.
-- **No es pot iniciar el backend:** confirmeu que teniu instal·lat el .NET SDK 11 i que executeu les ordres des de `backend`.
-- **No apareixen dades creades anteriorment:** confirmeu que el backend utilitza el mateix fitxer `backend\ngmo.db`; la sessió del navegador es manté en una galeta.
+- **Error de connexió MySQL:** reviseu que el servei MySQL estigui actiu i que les credencials de `backend/.env` siguin correctes.
+- **Error `could not find driver`:** activeu `pdo_mysql` i `pdo_sqlite` al `php.ini` que utilitza PHP CLI.
+- **No es genera `dist/app.js`:** executeu `npm run build` des de l’arrel del repositori.
+- **El frontend mostra `Failed to fetch`:** atureu servidors antics i inicieu els dos serveis amb `npm run dev`; Laravel ha d’estar escoltant a `localhost:5180`.
+- **Error d’accés a MySQL:** reviseu `DB_USERNAME` i `DB_PASSWORD` a `backend/.env`, executeu `php artisan migrate` i després `php artisan ngmo:import-sqlite`.
+- **`Access denied for user 'root' ... (using password: NO)`:** l’aplicació encara està configurada amb `root` sense contrasenya. Creeu `ngmo_app` amb les ordres anteriors i actualitzeu `DB_USERNAME`/`DB_PASSWORD` a `backend/.env`.
+- **El frontend no carrega dades:** confirmeu que Laravel estigui escoltant al port `5180` i que el frontend s’obri des de `localhost:3000` o `127.0.0.1:3000`.
+- **No es recuperen les dades anteriors:** verifiqueu que existeixi `backend/database/legacy-ngmo.sqlite` i torneu a executar `php artisan ngmo:import-sqlite`.

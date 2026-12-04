@@ -4,7 +4,14 @@
   "version": "1.0.0",
   "scripts": {
     "build": "tsc",
-    "dev": "npx serve .",
-    "backend": "dotnet run --project backend/NGMo.Api.csproj --urls http://127.0.0.1:5180"
+    "frontend": "npx serve .",
+    "dev": "concurrently --kill-others --names backend,frontend \"npm:backend\" \"npm:frontend\"",
+    "backend": "cd backend && php artisan serve --host=localhost --port=5180",
+    "db:migrate": "cd backend && php artisan migrate",
+    "db:import": "cd backend && php artisan ngmo:import-sqlite"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "^7.0.2"
   }
 }

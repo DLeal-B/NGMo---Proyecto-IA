@@ -26,10 +26,10 @@ El prototip cobreix diferents rols i funcions: mapa i ubicació, filtres per tip
 
 - **Repositori:** https://github.com/DLeal-B/NGMo---Proyecto-IA
 - **Interfície local:** `http://localhost:3000`
+- **Backend Laravel:** `http://localhost:5180`
 - **API local:** `http://localhost:5180/api`
-- **Swagger/OpenAPI local:** `http://localhost:5180/openapi/v1.json`
 
-Actualment no hi ha una URL pública de producció configurada. El GitHub Pages de la ruta prevista no està actiu i l’aplicació completa requereix executar també el backend .NET i la base de dades SQLite.
+Actualment no hi ha una URL pública de producció configurada. L’aplicació requereix executar el frontend, el backend Laravel i una base de dades MySQL.
 
 ## Tecnologies utilitzades
 
@@ -38,12 +38,12 @@ Actualment no hi ha una URL pública de producció configurada. El GitHub Pages 
 - **Frontend:** HTML5 i CSS3
 - **Lògica del client:** TypeScript
 - **Mapa:** Leaflet i OpenStreetMap
-- **Backend:** ASP.NET Core 11 / .NET 11
-- **API:** REST amb JSON
-- **Base de dades:** SQLite
-- **Accés a dades:** Entity Framework Core
-- **Entorn i eines:** Node.js, npm, Git i PowerShell
-- **Documentació:** Markdown i OpenAPI
+- **Backend:** Laravel / PHP
+- **API:** rutes JSON de Laravel
+- **Base de dades:** MySQL
+- **Dades anteriors:** importació des de SQLite
+- **Entorn i eines:** PHP, Composer, MySQL, Node.js, npm, Git i PowerShell
+- **Documentació:** Markdown
 
 ### Desenvolupament assistit per intel·ligència artificial
 
@@ -60,7 +60,8 @@ Actualment no hi ha una URL pública de producció configurada. El GitHub Pages 
 ### Requisits
 
 - Node.js LTS i npm
-- .NET SDK 11
+- PHP 8.3 o superior i Composer
+- MySQL 8 o compatible
 - Git
 - Un navegador web actual
 
@@ -71,26 +72,46 @@ git clone https://github.com/DLeal-B/NGMo---Proyecto-IA.git
 cd NGMo---Proyecto-IA
 ```
 
-### 2. Compilar el frontend
+### 2. Instalar y compilar
 
 ```powershell
+npm ci
 npm run build
-npm run dev
 ```
 
-Obriu l’adreça que indiqui `npm run dev`, normalment `http://localhost:3000`.
+### 3. Preparar MySQL i migrar les dades anteriors
 
-### 3. Iniciar el backend
+Creeu la base de dades i un usuari d’aplicació a MySQL Workbench o amb un compte administrador:
 
-En una segona finestra de PowerShell:
+```sql
+CREATE DATABASE ngmo CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ngmo_app'@'localhost' IDENTIFIED BY 'elige-una-clave-segura';
+GRANT ALL PRIVILEGES ON ngmo.* TO 'ngmo_app'@'localhost';
+```
+
+Utilitzeu aquesta mateixa contrasenya a `DB_PASSWORD` de `backend/.env`. Des de l’arrel del projecte, copieu la configuració d’exemple i executeu les migracions i la importació:
 
 ```powershell
 cd backend
-dotnet restore
-dotnet run --urls http://localhost:5180
+Copy-Item .env.example .env
+# Editeu .env: DB_PASSWORD ha de coincidir amb la contrasenya de ngmo_app.
+composer install
+php artisan key:generate
+php artisan migrate
+php artisan ngmo:import-sqlite
 ```
 
-L’API estarà disponible a `http://localhost:5180/api`. En iniciar-se, l’aplicació crea o actualitza la base de dades SQLite `backend/ngmo.db`.
+La importació llegeix `backend/database/legacy-ngmo.sqlite`, conserva els identificadors i les relacions d’usuaris, avisos i persones, i també migra les sessions. Les contrasenyes antigues es transformen a hashes segurs. L’importador és repetible: manté registres idèntics i atura la transacció si detecta conflictes d’ID en lloc de sobreescriure’ls. No executeu `db:seed` abans d’importar les dades.
+
+### 4. Iniciar frontend i backend junts
+
+Des de l’arrel del projecte, executeu una sola vegada:
+
+```powershell
+npm run dev
+```
+
+Aquest comandament inicia el frontend a `http://localhost:3000` i Laravel a `http://localhost:5180/api`. Atureu processos `npm run dev` anteriors abans de tornar-lo a iniciar.
 
 ## Usuaris de demostració
 
