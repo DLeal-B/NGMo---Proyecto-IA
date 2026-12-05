@@ -4,17 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="NGMo: mapa ciudadano de avisos de seguridad en España." />
+    <meta name="csrf-token" content="{{ csrf_token() }}" />
     <title>NGMo · Seguridad ciudadana</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="{{ route('ngmo.styles') }}" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="#" aria-label="NGMo inicio">
+        <a class="brand" href="#mapa" aria-label="NGMo inicio">
           <span class="brand-mark"><span></span><span></span><span></span></span>
           <span>NG<span class="brand-accent">Mo</span></span>
         </a>
@@ -95,18 +96,14 @@
 
           <aside class="side-column">
             <section class="stat-card">
-              <div class="stat-top"><span class="stat-icon">◒</span><span class="trend">↗ 8,4%</span></div>
-              <p>Avisos activos hoy</p><strong>1.284</strong><small>En toda España</small>
+              <div class="stat-top"><span class="stat-icon">◒</span><span class="trend">En directo</span></div>
+              <p>Avisos registrados</p><strong id="activeIncidentCount">0</strong><small>En toda España</small>
               <div class="sparkline"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             </section>
             <section class="ranking-card" id="ranking">
               <div class="section-heading compact"><div><p class="section-kicker">Datos certificados</p><h2>Personas de riesgo</h2></div><button class="circle-arrow" id="openRankingButton" aria-label="Ver listado completo">→</button></div>
               <p class="ranking-description">Información basada en avisos certificados por las autoridades.</p>
-              <div class="ranking-list">
-                <div class="person-row"><span class="rank rank-first">01</span><div class="person-avatar avatar-one">H</div><div class="person-info"><strong>HustleHard</strong><span>Madrid · 14 avisos certificados</span></div><span class="risk high-risk">Alto</span></div>
-                <div class="person-row"><span class="rank">02</span><div class="person-avatar avatar-two">J</div><div class="person-info"><strong>Identidad reservada</strong><span>Barcelona · 9 avisos certificados</span></div><span class="risk medium-risk">Medio</span></div>
-                <div class="person-row"><span class="rank">03</span><div class="person-avatar avatar-three">M</div><div class="person-info"><strong>Identidad reservada</strong><span>Valencia · 7 avisos certificados</span></div><span class="risk medium-risk">Medio</span></div>
-              </div>
+              <div class="ranking-list risk-ranking-list"></div>
               <button class="text-button" id="openRankingLink" type="button">Consultar listado completo <span>→</span></button>
             </section>
             <section class="ranking-card report-ranking-card">
@@ -144,26 +141,26 @@
     <div class="modal-backdrop" id="reportModal" hidden>
       <div class="modal report-modal" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
         <button class="modal-close" data-close="reportModal" aria-label="Cerrar">×</button>
-        <p class="section-kicker">Nuevo aviso</p><h2 id="reportTitle">Ayuda a tu comunidad</h2><p class="modal-intro">No compartas datos personales. Este formulario es una demostración.</p>
-        <form id="reportForm"><label>Tipo de incidente<select id="reportType" required><option value="">Selecciona un tipo</option><option>Robo</option><option>Agresión</option><option>Vandalismo</option><option>Hurto</option></select></label><label>Ubicación del incidente</label><div id="reportMap" class="report-map" aria-label="Selecciona en el mapa dónde ocurrió el incidente"></div><p id="locationSelectionStatus" class="location-selection-status" role="status">Selecciona en el mapa el lugar donde ocurrió.</p><label>Cuéntanos qué ha ocurrido<textarea id="reportDescription" required rows="3" placeholder="Describe los hechos de forma objetiva"></textarea></label><button class="primary-button" type="submit">Enviar aviso</button></form>
+        <p class="section-kicker">Nuevo aviso</p><h2 id="reportTitle">Ayuda a tu comunidad</h2><p class="modal-intro">No compartas datos personales. Los avisos se guardan en la base de datos.</p>
+        <form id="reportForm"><label>Tipo de incidente<select id="reportType" required><option value="">Selecciona un tipo</option><option>Robo</option><option>Agresión</option><option>Vandalismo</option><option>Hurto</option></select></label><label>Nombre de la persona señalada<input id="reportDelinquent" required type="text" maxlength="100" autocomplete="off" /></label><p class="location-selection-status">Este nombre solo aparecerá en el listado público cuando la policía certifique el aviso.</p><label>Ubicación del incidente</label><div id="reportMap" class="report-map" aria-label="Selecciona en el mapa dónde ocurrió el incidente"></div><p id="locationSelectionStatus" class="location-selection-status" role="status">Selecciona en el mapa el lugar donde ocurrió.</p><label>Cuéntanos qué ha ocurrido<textarea id="reportDescription" required rows="3" placeholder="Describe los hechos de forma objetiva"></textarea></label><button class="primary-button" type="submit">Enviar aviso</button></form>
       </div>
     </div>
     <div class="modal-backdrop" id="loginModal" hidden>
       <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
-        <button class="modal-close" data-close="loginModal" aria-label="Cerrar">×</button><p class="section-kicker">Tu cuenta</p><h2 id="loginTitle">Bienvenido a NGMo</h2><p class="modal-intro">Accede para crear avisos y guardar tus zonas.</p>
+        <button class="modal-close" data-close="loginModal" aria-label="Cerrar">×</button><p class="section-kicker">Tu cuenta</p><h2 id="loginTitle">Bienvenido a NGMo</h2><p class="modal-intro">Accede para crear avisos y participar en tu comunidad.</p>
         <form id="loginForm"><label>Usuario<input id="loginUser" required type="text" autocomplete="username" /></label><label>Contraseña<input id="loginPassword" required type="password" autocomplete="current-password" /></label><button class="primary-button" type="submit">Iniciar sesión</button><button class="secondary-button" type="button" id="registerButton">Crear una cuenta</button></form>
       </div>
     </div>
     <div class="modal-backdrop" id="registerModal" hidden>
       <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="registerTitle">
-        <button class="modal-close" data-close="registerModal" aria-label="Cerrar">×</button><p class="section-kicker">Registro</p><h2 id="registerTitle">Crea tu cuenta</h2><p class="modal-intro">Tu cuenta se guardará en este navegador. Los avisos requieren una sesión iniciada.</p>
+        <button class="modal-close" data-close="registerModal" aria-label="Cerrar">×</button><p class="section-kicker">Registro</p><h2 id="registerTitle">Crea tu cuenta</h2><p class="modal-intro">Tu cuenta se guardará en la base de datos. Los avisos requieren una sesión iniciada.</p>
         <form id="registerForm"><label>Usuario<input id="registerUser" required type="text" minlength="3" autocomplete="username" /></label><label>Contraseña<input id="registerPassword" required type="password" minlength="4" autocomplete="new-password" /></label><button class="primary-button" type="submit">Registrarme</button></form>
       </div>
     </div>
     <div class="modal-backdrop" id="rankingModal" hidden>
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rankingTitle">
         <button class="modal-close" data-close="rankingModal" aria-label="Cerrar">×</button><p class="section-kicker">Listado completo</p><h2 id="rankingTitle">Personas de riesgo</h2><p class="modal-intro">Listado basado en avisos certificados por la policía.</p>
-        <div class="ranking-list full-ranking"><div class="person-row"><span class="rank rank-first">01</span><div class="person-avatar avatar-one">H</div><div class="person-info"><strong>HustleHard</strong><span>Madrid · 14 avisos certificados</span></div><span class="risk high-risk">Alto</span></div><div class="person-row"><span class="rank">02</span><div class="person-avatar avatar-two">J</div><div class="person-info"><strong>Identidad reservada</strong><span>Barcelona · 9 avisos certificados</span></div><span class="risk medium-risk">Medio</span></div><div class="person-row"><span class="rank">03</span><div class="person-avatar avatar-three">M</div><div class="person-info"><strong>Identidad reservada</strong><span>Valencia · 7 avisos certificados</span></div><span class="risk medium-risk">Medio</span></div></div>
+        <div class="ranking-list full-ranking risk-ranking-list"></div>
       </div>
     </div>
     <div class="modal-backdrop" id="allIncidentsModal" hidden>
@@ -191,7 +188,8 @@
       </div>
     </div>
     <div class="toast" id="toast" role="status"></div>
+    <script>window.NGMO_INITIAL_DATA = @js($bootstrap);</script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-    <script src="./dist/app.js" defer></script>
+    <script src="{{ route('ngmo.script') }}" defer></script>
   </body>
 </html>

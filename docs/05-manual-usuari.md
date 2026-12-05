@@ -70,7 +70,7 @@ L’aplicació desarà les coordenades de la ubicació seleccionada.
 
 ### 3.3. Descripció i enviament
 
-Escriviu una explicació breu i objectiva al camp **Expliqueu què ha passat**. No inclogueu noms, telèfons, adreces personals ni altres dades sensibles.
+Escriviu una explicació breu i objectiva al camp **Expliqueu què ha passat**. No inclogueu noms, telèfons, adreces personals ni altres dades sensibles. Si el nom de la persona assenyalada és rellevant, introduïu-lo al camp específic i no a la descripció; només serà visible públicament quan la policia certifiqui l’avís.
 
 Finalment, premeu **Enviar avís**. El missatge es guardarà i apareixerà al mapa i a la llista de l’usuari.
 

@@ -3,7 +3,7 @@
 Aquest document recull les proves manuals realitzades sobre la pàgina web **NGMo**. Les comprovacions validen que les accions principals funcionen des del navegador i que l’aplicació mostra els missatges, els estats i els resultats esperats.
 
 > **Tipus de prova:** funcional i manual  
-> **Entorn:** navegador web amb persistència local  
+> **Entorn:** aplicació Laravel amb persistència MySQL  
 > **Resultat general:** les funcionalitats documentades han superat les comprovacions realitzades
 
 ---
@@ -280,4 +280,4 @@ Les proves manuals confirmen el funcionament dels fluxos principals de NGMo:
 - ✅ Els avisos es poden filtrar per categoria.
 - ✅ Els avisos personals i els rànquings reflecteixen l’activitat registrada.
 
-Les dades utilitzades són de demostració i l’aplicació emmagatzema la seva informació al navegador mitjançant persistència local.
+Les dades utilitzades són de demostració i es desen a MySQL mitjançant Laravel. Les sessions d’usuari es gestionen amb el sistema de sessions de Laravel.

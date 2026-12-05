@@ -25,11 +25,9 @@ El prototip cobreix diferents rols i funcions: mapa i ubicació, filtres per tip
 ## URL i desplegament
 
 - **Repositori:** https://github.com/DLeal-B/NGMo---Proyecto-IA
-- **Interfície local:** `http://localhost:3000`
-- **Backend Laravel:** `http://localhost:5180`
-- **API local:** `http://localhost:5180/api`
+- **Aplicació local:** `http://localhost:3000`
 
-Actualment no hi ha una URL pública de producció configurada. L’aplicació requereix executar el frontend, el backend Laravel i una base de dades MySQL.
+Actualment no hi ha una URL pública de producció configurada. Laravel serveix la interfície i processa els formularis amb rutes web i sessions; no hi ha cap API JSON.
 
 ## Tecnologies utilitzades
 
@@ -38,10 +36,8 @@ Actualment no hi ha una URL pública de producció configurada. L’aplicació r
 - **Frontend:** HTML5 i CSS3
 - **Lògica del client:** TypeScript
 - **Mapa:** Leaflet i OpenStreetMap
-- **Backend:** Laravel / PHP
-- **API:** rutes JSON de Laravel
-- **Base de dades:** MySQL
-- **Dades anteriors:** importació des de SQLite
+- **Backend:** Laravel / PHP, rutes web i sessions
+- **Base de dades:** SQLite local (MySQL també es pot configurar)
 - **Entorn i eines:** PHP, Composer, MySQL, Node.js, npm, Git i PowerShell
 - **Documentació:** Markdown
 
@@ -61,7 +57,7 @@ Actualment no hi ha una URL pública de producció configurada. L’aplicació r
 
 - Node.js LTS i npm
 - PHP 8.3 o superior i Composer
-- MySQL 8 o compatible
+- SQLite habilitat a PHP
 - Git
 - Un navegador web actual
 
@@ -79,46 +75,38 @@ npm ci
 npm run build
 ```
 
-### 3. Preparar MySQL i migrar les dades anteriors
+### 3. Preparar Laravel i la base de dades local
 
-Creeu la base de dades i un usuari d’aplicació a MySQL Workbench o amb un compte administrador:
-
-```sql
-CREATE DATABASE ngmo CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'ngmo_app'@'localhost' IDENTIFIED BY 'elige-una-clave-segura';
-GRANT ALL PRIVILEGES ON ngmo.* TO 'ngmo_app'@'localhost';
-```
-
-Utilitzeu aquesta mateixa contrasenya a `DB_PASSWORD` de `backend/.env`. Des de l’arrel del projecte, copieu la configuració d’exemple i executeu les migracions i la importació:
+Des de la carpeta arrel:
 
 ```powershell
 cd backend
 Copy-Item .env.example .env
-# Editeu .env: DB_PASSWORD ha de coincidir amb la contrasenya de ngmo_app.
+if (-not (Test-Path database\database.sqlite)) { New-Item -ItemType File database\database.sqlite }
 composer install
 php artisan key:generate
-php artisan migrate
-php artisan ngmo:import-sqlite
+php artisan migrate:fresh --seed
 ```
 
-La importació llegeix `backend/database/legacy-ngmo.sqlite`, conserva els identificadors i les relacions d’usuaris, avisos i persones, i també migra les sessions. Les contrasenyes antigues es transformen a hashes segurs. L’importador és repetible: manté registres idèntics i atura la transacció si detecta conflictes d’ID en lloc de sobreescriure’ls. No executeu `db:seed` abans d’importar les dades.
+La base de dades conté les taules `Users`, `Avisos` i `Delincuentes`. Laravel desa les sessions al sistema de fitxers, no en una taula pròpia. `migrate:fresh --seed` esborra les dades existents i crea els tres comptes de demostració; no el torneu a executar si voleu conservar els avisos publicats.
 
-### 4. Iniciar frontend i backend junts
+### 4. Iniciar l’aplicació
 
-Des de l’arrel del projecte, executeu una sola vegada:
+Des de l’arrel del projecte:
 
 ```powershell
 npm run dev
 ```
 
-Aquest comandament inicia el frontend a `http://localhost:3000` i Laravel a `http://localhost:5180/api`. Atureu processos `npm run dev` anteriors abans de tornar-lo a iniciar.
+Laravel serveix el frontend i el backend conjuntament a `http://localhost:3000`. Per compilar els canvis de TypeScript, executeu `npm run build`.
 
 ## Usuaris de demostració
 
 | Rol | Usuari | Contrasenya |
 |---|---|---|
-| Administrador | `admin` | `1234` |
-| Policia | `policia` | `1234` |
+| Administrador | `admin` | `admin` |
+| Policia | `policia` | `policia` |
+| Usuari | `user` | `user` |
 
 Aquestes credencials són exclusives de demostració. No reutilitzeu contrasenyes personals i canvieu-les abans de qualsevol desplegament real.
 

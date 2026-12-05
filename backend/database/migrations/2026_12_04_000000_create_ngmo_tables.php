@@ -17,7 +17,7 @@ return new class extends Migration
             }
             $table->unique('Name');
             $table->string('Contrasenya', 255);
-            $table->string('Rol', 20)->nullable();
+            $table->enum('Rol', ['admin', 'policia'])->nullable();
         });
 
         Schema::create('Delincuentes', function (Blueprint $table): void {
@@ -43,18 +43,10 @@ return new class extends Migration
             $table->foreign('IdDelincuent')->references('IdDelincuent')->on('Delincuentes')->restrictOnDelete();
         });
 
-        Schema::create('NgmoSessions', function (Blueprint $table): void {
-            $table->increments('Id');
-            $table->string('Token', 64)->unique();
-            $table->dateTime('CreatedAt');
-            $table->unsignedInteger('IdUser');
-            $table->foreign('IdUser')->references('IdUser')->on('Users')->cascadeOnDelete();
-        });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('NgmoSessions');
         Schema::dropIfExists('Avisos');
         Schema::dropIfExists('Delincuentes');
         Schema::dropIfExists('Users');

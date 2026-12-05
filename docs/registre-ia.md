@@ -18,6 +18,9 @@
 | 8 | [`promtModificaciones.md`](../promtModificaciones.md) | Requisits finals d'interacció |
 | 9 | [`promtModificacion8.md`](prompts/promtModificacion8.md) | Backend .NET i SQLite |
 | 10 | [`promntModificacion9.md`](prompts/promntModificacion9.md) | Reinici dels usuaris i credencials |
+| 11 | `Migracio a Laravel` | Backend Laravel |
+| 12 | [`promtModificacion10.md`](prompts/promtModificacion10.md) | Laravel sense API, base de dades i usuaris inicials |
+| 13 | [`promtModificacion11.md`](prompts/promtModificacion11.md) | Navegació, filtres i dades dels avisos |
 
 ---
 
@@ -168,3 +171,35 @@ Reinicia les dades de la taula `Users` i deixa com a usuaris inicials:
 - `user` / `user`, sense rol.
 
 Afegeix el delincuent `HustleHard`. L'inici de sessió comprova a la base de dades tant el nom com la contrasenya i els privilegis depenen del rol assignat.
+
+## 11. `Migracio a Laravel`
+
+**👤 Creador:** Raul Luna  
+**🏷️ Categoria:** Backend
+
+Li ven demanar que poses el backend de la nostra web en Laravel.
+
+## 12. `promtModificacion10.md`
+
+**👤 Creador:** David Leal  
+**🏷️ Categoria:** Backend, base de dades i autenticació
+
+Demana simplificar l’aplicació i eliminar l’API:
+
+- Laravel serveix la interfície i processa les accions amb rutes web i sessions.
+- La base de dades manté les tres taules principals: `Avisos`, `Users` i `Delincuentes`.
+- Els avisos es relacionen amb l’usuari creador i el delincuent associat.
+- La llista d’usuaris més actius es calcula a partir dels avisos desats.
+- Usuaris inicials: `admin / admin`, `policia / policia` i `user / user`; els dos primers tenen el rol corresponent i `user` no en té cap.
+
+## 13. `promtModificacion11.md`
+
+**👤 Creador:** David Leal  
+**🏷️ Categoria:** Navegació, filtres i avisos
+
+Descriu millores d'interacció i informació:
+
+- El logotip porta a l'inici; els botons dels panells de policia i administració permeten entrar-hi i sortir-ne.
+- Els enllaços del capçal naveguen a les seccions corresponents i tanquen el panell si està obert.
+- Els filtres d'avisos recents filtren els avisos mostrats.
+- El formulari d'avisos permet indicar el nom de la persona assenyalada; només es mostra públicament quan la policia certifica l'avís.

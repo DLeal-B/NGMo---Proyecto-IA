@@ -16,8 +16,6 @@ const setModal = (id, open) => {
     if (open)
         modal.querySelector("input, select, textarea")?.focus();
 };
-const apiBaseUrl = "http://localhost:5180/api";
-const incidents = [];
 let backendIncidents = [];
 let currentUser = null;
 const defaultCoordinates = [40.4168, -3.7038];
@@ -35,18 +33,6 @@ let currentPage = "home";
 let editingIncidentId = null;
 const getStoredIncidents = () => backendIncidents;
 const getUserIncidents = () => backendIncidents.filter((incident) => incident.author === currentUser?.name);
-const apiRequest = async (path, options) => {
-    const response = await fetch(`${apiBaseUrl}${path}`, {
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        ...options,
-    });
-    if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.message ?? `Error de API (${response.status})`);
-    }
-    return response.status === 204 ? undefined : response.json();
-};
 const mapBackendIncident = (item) => {
     const elapsedMinutes = Math.max(0, Math.round((Date.now() - Date.parse(item.fechaCreacion)) / 60000));
     const age = elapsedMinutes < 60 ? `${elapsedMinutes} minutos` : `${Math.round(elapsedMinutes / 60)} horas`;
@@ -60,30 +46,31 @@ const mapBackendIncident = (item) => {
         severity: item.severity,
         place: item.ubicacion + (item.descripcion ? ` · ${item.descripcion}` : ""),
         author: item.userName,
-        databaseUserId: item.idUser,
-        databaseDelincuentId: item.idDelincuent,
+        delinquent: item.delincuentName ?? undefined,
     };
 };
-const loadBackendData = async () => {
-    try {
-        const data = await apiRequest("/avisos");
-        backendIncidents = data.map(mapBackendIncident);
-        refreshStoredViews();
-        if (!map)
-            initializeMap();
-    }
-    catch (error) {
-        showToast(error instanceof Error ? error.message : "No se pudo cargar la base de datos");
-    }
-};
-const restoreSession = async () => {
-    try {
-        currentUser = await apiRequest("/session");
-        updateSessionButton();
-    }
-    catch {
-        currentUser = null;
-    }
+const initialData = window.NGMO_INITIAL_DATA;
+backendIncidents = initialData.incidents.map(mapBackendIncident);
+currentUser = initialData.user;
+const submitWebForm = (action, values, method = "POST") => {
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = action;
+    const fields = {
+        _token: document.querySelector('meta[name="csrf-token"]')?.content ?? "",
+        ...values,
+    };
+    if (method !== "POST")
+        fields._method = method;
+    Object.entries(fields).forEach(([name, value]) => {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = String(value);
+        form.append(input);
+    });
+    document.body.append(form);
+    form.submit();
 };
 const distanceInKilometers = (first, second) => {
     const radians = (degrees) => degrees * Math.PI / 180;
@@ -96,6 +83,9 @@ const distanceInKilometers = (first, second) => {
 };
 const sortByProximity = (items) => items.slice().sort((first, second) => distanceInKilometers(userCoordinates, first.coordinates) - distanceInKilometers(userCoordinates, second.coordinates));
 const updateIncidentCounts = () => {
+    const activeCount = $("#activeIncidentCount");
+    if (activeCount)
+        activeCount.textContent = String(backendIncidents.length);
     filters.forEach((filter) => {
         const count = filter.querySelector("span");
         const type = filter.dataset.filter;
@@ -228,14 +218,7 @@ const updateSessionButton = () => {
     button.setAttribute("aria-label", `Cerrar sesión de ${username}`);
     button.title = "Cerrar sesión";
 };
-const closeSession = async () => {
-    await apiRequest("/session", { method: "DELETE" }).catch(() => undefined);
-    currentUser = null;
-    setPage("home");
-    updateSessionButton();
-    renderMyIncidents();
-    showToast("Sesión cerrada correctamente");
-};
+const closeSession = () => submitWebForm("/logout", {});
 const renderMyIncidents = () => {
     const panel = $("#myAlertsPanel");
     const list = $("#myAlertList");
@@ -298,6 +281,52 @@ const renderReportRanking = () => {
         list.append(row);
     });
 };
+const renderRiskRanking = () => {
+    const lists = document.querySelectorAll(".risk-ranking-list");
+    if (lists.length === 0)
+        return;
+    const counts = new Map();
+    getStoredIncidents().filter((incident) => incident.certified).forEach((incident) => {
+        const delinquent = incident.delinquent?.trim();
+        if (delinquent)
+            counts.set(delinquent, (counts.get(delinquent) ?? 0) + 1);
+    });
+    const ranked = Array.from(counts.entries())
+        .sort(([nameA, countA], [nameB, countB]) => countB - countA || nameA.localeCompare(nameB))
+        .slice(0, 10);
+    lists.forEach((list) => {
+        list.textContent = "";
+        if (ranked.length === 0) {
+            const emptyMessage = document.createElement("p");
+            emptyMessage.className = "empty-alerts";
+            emptyMessage.textContent = "Todavía no hay avisos certificados.";
+            list.append(emptyMessage);
+            return;
+        }
+        ranked.forEach(([name, count], index) => {
+            const row = document.createElement("div");
+            row.className = "person-row";
+            const rank = document.createElement("span");
+            rank.className = `rank${index === 0 ? " rank-first" : ""}`;
+            rank.textContent = String(index + 1).padStart(2, "0");
+            const avatar = document.createElement("div");
+            avatar.className = `person-avatar avatar-${["one", "two", "three"][index % 3]}`;
+            avatar.textContent = name.charAt(0).toUpperCase();
+            const info = document.createElement("div");
+            info.className = "person-info";
+            const personName = document.createElement("strong");
+            personName.textContent = name;
+            const total = document.createElement("span");
+            total.textContent = `${count} ${count === 1 ? "aviso certificado" : "avisos certificados"}`;
+            info.append(personName, total);
+            const risk = document.createElement("span");
+            risk.className = `risk ${count >= 5 ? "high-risk" : "medium-risk"}`;
+            risk.textContent = count >= 5 ? "Alto" : "Medio";
+            row.append(rank, avatar, info, risk);
+            list.append(row);
+        });
+    });
+};
 const renderPoliceIncidents = () => {
     const list = $("#policeIncidentList");
     if (!list)
@@ -319,6 +348,12 @@ const renderPoliceIncidents = () => {
     }
     pendingIncidents.forEach((incident) => {
         const card = createIncidentCard(incident, false, false);
+        if (incident.delinquent) {
+            const delinquent = document.createElement("span");
+            delinquent.className = "reported-delinquent";
+            delinquent.textContent = `Nombre indicado: ${incident.delinquent}`;
+            card.append(delinquent);
+        }
         const distance = document.createElement("span");
         distance.className = "proximity-label";
         distance.textContent = `${distanceInKilometers(userCoordinates, incident.coordinates).toFixed(1)} km`;
@@ -397,6 +432,14 @@ const setPage = (page) => {
     if (page === "admin")
         renderAdminIncidents();
 };
+const navigateToSection = (sectionId, afterNavigate) => {
+    setPage("home");
+    window.requestAnimationFrame(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        afterNavigate?.();
+        window.setTimeout(() => map?.invalidateSize(), 100);
+    });
+};
 const refreshMapMarkers = () => {
     if (!map || !window.L)
         return;
@@ -422,6 +465,7 @@ const refreshStoredViews = () => {
     renderMainIncidentList();
     renderMyIncidents();
     renderReportRanking();
+    renderRiskRanking();
     refreshMapMarkers();
     if (currentPage === "police")
         renderPoliceIncidents();
@@ -471,36 +515,14 @@ const addIncidentMarker = (incident, targetMap) => {
     marker.bindPopup(popup);
     return marker;
 };
-const certifyIncident = async (incident) => {
+const certifyIncident = (incident) => {
     if (getSignedInRole() !== "policia" || incident.certified)
         return;
     if (!incident.id) {
         showToast("No se pudo identificar el aviso para certificarlo");
         return;
     }
-    try {
-        await apiRequest(`/avisos/${incident.id}/verify`, { method: "PATCH" });
-        incident.certified = true;
-    }
-    catch (error) {
-        showToast(error instanceof Error ? error.message : "No se pudo certificar el aviso");
-        return;
-    }
-    const trackedMarker = incidentMarkers.find((item) => item.incident.id === incident.id);
-    if (trackedMarker && map && window.L) {
-        trackedMarker.incident.certified = true;
-        map.removeLayer(trackedMarker.marker);
-        trackedMarker.marker = addIncidentMarker(trackedMarker.incident, map);
-        if (currentFilter !== "Todos" && trackedMarker.incident.type !== currentFilter) {
-            map.removeLayer(trackedMarker.marker);
-        }
-    }
-    document.querySelectorAll(".alert-card").forEach((card) => {
-        if (card.dataset.incidentId === incident.id) {
-            card.replaceWith(createIncidentCard({ ...incident, certified: true }));
-        }
-    });
-    showToast("Aviso certificado; ahora aparece en rojo en el mapa");
+    submitWebForm(`/avisos/${incident.id}/verify`, {}, "PATCH");
 };
 const centerOnUser = (targetMap, announce = true) => {
     if (!navigator.geolocation) {
@@ -559,7 +581,6 @@ const initializeMap = () => {
     centerOnUser(map, false);
 };
 window.setTimeout(initializeMap, 0);
-void restoreSession().finally(() => loadBackendData());
 const refreshFilter = () => {
     document.querySelectorAll(".alert-card").forEach((alert) => {
         alert.hidden = currentFilter !== "Todos" && alert.dataset.type !== currentFilter;
@@ -587,23 +608,14 @@ const openEditIncident = (incident) => {
     $("#editIncidentLongitude").value = String(incident.coordinates[1]);
     setModal("editIncidentModal", true);
 };
-const deleteIncident = async (incident) => {
+const deleteIncident = (incident) => {
     if (getSignedInRole() !== "admin" || !incident.id) {
         showToast("Solo administración puede eliminar avisos");
         return;
     }
     if (!window.confirm(`¿Eliminar el aviso "${incident.title}"?`))
         return;
-    try {
-        await apiRequest(`/avisos/${incident.id}`, { method: "DELETE" });
-        backendIncidents = backendIncidents.filter((item) => item.id !== incident.id);
-    }
-    catch (error) {
-        showToast(error instanceof Error ? error.message : "No se pudo eliminar el aviso");
-        return;
-    }
-    refreshStoredViews();
-    showToast("Aviso eliminado");
+    submitWebForm(`/avisos/${incident.id}`, {}, "DELETE");
 };
 document.querySelectorAll(".report-button").forEach((button) => {
     button.addEventListener("click", () => {
@@ -683,21 +695,36 @@ filters.forEach((filter) => {
         refreshFilter();
     });
 });
-$("#policePageButton")?.addEventListener("click", () => setPage("police"));
-$("#adminPageButton")?.addEventListener("click", () => setPage("admin"));
+$("#policePageButton")?.addEventListener("click", () => setPage(currentPage === "police" ? "home" : "police"));
+$("#adminPageButton")?.addEventListener("click", () => setPage(currentPage === "admin" ? "home" : "admin"));
 $("#backFromPolice")?.addEventListener("click", () => setPage("home"));
 $("#backFromAdmin")?.addEventListener("click", () => setPage("home"));
+$(".brand")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    navigateToSection("mapa");
+});
+document.querySelectorAll(".main-nav a").forEach((link) => {
+    link.addEventListener("click", (event) => {
+        event.preventDefault();
+        navigateToSection(link.hash.slice(1));
+    });
+});
 renderMainIncidentList();
 updateSessionButton();
 renderMyIncidents();
 renderReportRanking();
+renderRiskRanking();
 const initialRole = getSignedInRole();
 if (initialRole === "policia")
     setPage("police");
 else if (initialRole === "admin")
     setPage("admin");
-$("#locationButton")?.addEventListener("click", () => centerOnUser(map));
-$("#mapLocateButton")?.addEventListener("click", () => centerOnUser(map));
+if (initialData.errorMessage)
+    showToast(initialData.errorMessage);
+else if (initialData.flashMessage)
+    showToast(initialData.flashMessage);
+$("#locationButton")?.addEventListener("click", () => navigateToSection("mapa", () => centerOnUser(map)));
+$("#mapLocateButton")?.addEventListener("click", () => navigateToSection("mapa", () => centerOnUser(map)));
 const mapCard = $(".map-card");
 $("#mapExpandButton")?.addEventListener("click", () => {
     if (!mapCard)
@@ -723,61 +750,29 @@ $("#registerButton")?.addEventListener("click", () => {
     setModal("loginModal", false);
     setModal("registerModal", true);
 });
-$("#reportForm")?.addEventListener("submit", async (event) => {
+$("#reportForm")?.addEventListener("submit", (event) => {
     event.preventDefault();
-    const username = getSignedInUser();
-    if (!username) {
+    if (!isSignedIn()) {
         setModal("reportModal", false);
         showToast("Tu sesión ha caducado; vuelve a iniciar sesión");
         return;
     }
     const type = $("#reportType").value;
+    const delinquent = $("#reportDelinquent").value.trim();
     const description = $("#reportDescription").value;
     if (!selectedCoordinates) {
         showToast("Selecciona en el mapa dónde ocurrió el aviso");
         return;
     }
-    const coordinates = [...selectedCoordinates];
-    if (!currentUser)
-        return;
-    try {
-        const saved = await apiRequest("/avisos", {
-            method: "POST",
-            body: JSON.stringify({
-                titolAvis: `${type} reportado por la comunidad`,
-                type,
-                ubicacion: `${coordinates[0].toFixed(5)}, ${coordinates[1].toFixed(5)}`,
-                descripcion: description || "Sin descripción",
-                latitude: coordinates[0],
-                longitude: coordinates[1],
-                severity: "Pendiente",
-                idUser: currentUser.id,
-                idDelincuent: 1,
-            }),
-        });
-        const newIncident = mapBackendIncident(saved);
-        backendIncidents.push(newIncident);
-        backendIncidents.sort((first, second) => second.id.localeCompare(first.id, undefined, { numeric: true }));
-        renderIncidentInList();
-        renderMyIncidents();
-        renderReportRanking();
-        refreshMapMarkers();
-        if (map)
-            addIncidentMarker(newIncident, map).openPopup();
-    }
-    catch (error) {
-        showToast(error instanceof Error ? error.message : "No se pudo publicar el aviso");
-        return;
-    }
-    if (currentPage === "police")
-        renderPoliceIncidents();
-    if (currentPage === "admin")
-        renderAdminIncidents();
-    setModal("reportModal", false);
-    event.target.reset();
-    showToast("Aviso publicado y añadido al mapa");
+    submitWebForm("/avisos", {
+        type,
+        delinquent,
+        description,
+        latitude: selectedCoordinates[0],
+        longitude: selectedCoordinates[1],
+    });
 });
-$("#editIncidentForm")?.addEventListener("submit", async (event) => {
+$("#editIncidentForm")?.addEventListener("submit", (event) => {
     event.preventDefault();
     if (getSignedInRole() !== "admin" || !editingIncidentId) {
         showToast("Solo administración puede modificar avisos");
@@ -799,37 +794,16 @@ $("#editIncidentForm")?.addEventListener("submit", async (event) => {
         showToast("Comprueba el título, la ubicación y las coordenadas");
         return;
     }
-    const existing = backendIncidents.find((item) => item.id === editingIncidentId);
-    if (!existing)
-        return;
-    try {
-        await apiRequest(`/avisos/${editingIncidentId}`, {
-            method: "PUT",
-            body: JSON.stringify({
-                titolAvis: title,
-                type,
-                ubicacion: place,
-                descripcion: existing.place.split(" · ").slice(1).join(" · ") || "Aviso actualizado",
-                latitude,
-                longitude,
-                severity,
-                idUser: existing.databaseUserId,
-                idDelincuent: existing.databaseDelincuentId,
-            }),
-        });
-        Object.assign(existing, { title, type, place, severity, coordinates: [latitude, longitude] });
-    }
-    catch (error) {
-        showToast(error instanceof Error ? error.message : "No se pudo actualizar el aviso");
-        return;
-    }
-    editingIncidentId = null;
-    setModal("editIncidentModal", false);
-    event.target.reset();
-    refreshStoredViews();
-    showToast("Aviso actualizado");
+    submitWebForm(`/avisos/${editingIncidentId}`, {
+        title,
+        type,
+        place,
+        severity,
+        latitude,
+        longitude,
+    }, "PUT");
 });
-$("#registerForm")?.addEventListener("submit", async (event) => {
+$("#registerForm")?.addEventListener("submit", (event) => {
     event.preventDefault();
     if (getSignedInUser()) {
         showToast("Cierra la sesión actual antes de registrar otro usuario");
@@ -837,26 +811,12 @@ $("#registerForm")?.addEventListener("submit", async (event) => {
     }
     const username = $("#registerUser").value.trim().toLowerCase();
     const password = $("#registerPassword").value;
-    try {
-        currentUser = await apiRequest("/register", {
-            method: "POST",
-            body: JSON.stringify({ name: username, contrasenya: password }),
-        });
-    }
-    catch (error) {
-        showToast(error instanceof Error ? error.message : "No se pudo registrar el usuario");
-        return;
-    }
-    updateSessionButton();
-    renderMyIncidents();
-    setModal("registerModal", false);
-    event.target.reset();
-    showToast("Cuenta creada; ya puedes publicar avisos");
+    submitWebForm("/register", { name: username, password });
 });
 const openRanking = () => setModal("rankingModal", true);
 $("#openRankingButton")?.addEventListener("click", openRanking);
 $("#openRankingLink")?.addEventListener("click", openRanking);
-$("#loginForm")?.addEventListener("submit", async (event) => {
+$("#loginForm")?.addEventListener("submit", (event) => {
     event.preventDefault();
     if (getSignedInUser()) {
         setModal("loginModal", false);
@@ -869,29 +829,5 @@ $("#loginForm")?.addEventListener("submit", async (event) => {
         showToast("Introduce usuario y contraseña");
         return;
     }
-    try {
-        currentUser = await apiRequest("/login", {
-            method: "POST",
-            body: JSON.stringify({ name: username, contrasenya: password }),
-        });
-    }
-    catch (error) {
-        showToast(error instanceof Error ? error.message : "Usuario o contraseña incorrectos");
-        return;
-    }
-    setModal("loginModal", false);
-    event.target.reset();
-    updateSessionButton();
-    renderMyIncidents();
-    const role = getSignedInRole();
-    if (role === "policia")
-        setPage("police");
-    else if (role === "admin")
-        setPage("admin");
-    const message = role === "admin"
-        ? "Sesión iniciada como administrador"
-        : role === "policia"
-            ? "Sesión iniciada como policía"
-            : "Sesión iniciada correctamente";
-    showToast(message);
+    submitWebForm("/login", { name: username, password });
 });

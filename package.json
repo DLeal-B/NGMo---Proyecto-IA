@@ -4,14 +4,12 @@
   "version": "1.0.0",
   "scripts": {
     "build": "tsc",
-    "frontend": "npx serve .",
-    "dev": "concurrently --kill-others --names backend,frontend \"npm:backend\" \"npm:frontend\"",
-    "backend": "cd backend && php artisan serve --host=localhost --port=5180",
+    "dev": "cd backend && php artisan serve --host=localhost --port=3000",
+    "backend": "cd backend && php artisan serve --host=localhost --port=3000",
     "db:migrate": "cd backend && php artisan migrate",
-    "db:import": "cd backend && php artisan ngmo:import-sqlite"
+    "db:reset": "cd backend && php artisan migrate:fresh --seed"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0",
     "typescript": "^7.0.2"
   }
 }

@@ -1,20 +1,19 @@
 # Backend Laravel de NGMo
 
-El backend conserva les rutes JSON que utilitza el frontend i persisteix les dades a MySQL. La configuració de connexió és a `.env`; consulteu la [guia d’instal·lació](../docs/04-instalacion.md).
+Laravel serveix la interfície i processa els formularis mitjançant rutes web i sessions. No hi ha rutes API. La base de dades local SQLite conté les taules `Users`, `Avisos` i `Delincuentes`.
+
+Des de la carpeta arrel del projecte:
 
 ```powershell
+cd backend
 Copy-Item .env.example .env
-# Configureu les dades MySQL a .env
+if (-not (Test-Path database\database.sqlite)) { New-Item -ItemType File database\database.sqlite }
 composer install
 php artisan key:generate
-php artisan migrate
-php artisan ngmo:import-sqlite
-php artisan serve --host=localhost --port=5180
+php artisan migrate:fresh --seed
 ```
 
-La importació llegeix `database/legacy-ngmo.sqlite` i conserva els identificadors i les relacions de les dades prèvies.
-
-Després de configurar MySQL i importar les dades, podeu iniciar frontend i backend junts des de l’arrel amb `npm run dev`. Per iniciar només Laravel, utilitzeu `php artisan serve --host=localhost --port=5180`.
+Inicieu l’aplicació des de l’arrel amb `npm run dev`. Laravel serveix la interfície i el backend a `http://localhost:3000`. Per compilar TypeScript, executeu `npm run build`.
 
 ## Proves
 
